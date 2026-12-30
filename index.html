@@ -58,7 +58,7 @@ function render(){const q=query.trim().toLowerCase();const shown=vendors.map((v,
  shown.sort((a,b)=>sortMode==="quote"?(+b[0].quote||0)-(+a[0].quote||0):sortMode==="name"?a[0].name.localeCompare(b[0].name):sortMode==="expiry"?(/\d{4}-\d{2}-\d{2}/.test(a[0].expiry)?a[0].expiry:"9999").localeCompare(/\d{4}-\d{2}-\d{2}/.test(b[0].expiry)?b[0].expiry:"9999"):b[0].stage-a[0].stage||(+b[0].quote||0)-(+a[0].quote||0));
  document.getElementById("board").innerHTML=(shown.length?shown.map(([v,i])=>
  `<div class="vendor"><div><b>${esc(v.name)}</b> <span class="badge">${esc(v.cat)}</span><div class="muted">${STAGES[v.stage]||"Lead"} · $${esc(v.quote)}/mo · rank ${esc(v.rank||"—")} · expiry ${esc(v.expiry)}${expiryBadge(v)}</div></div>
- <span>${v.stage>=3?`<button onclick="renewVendor(${i})">Renew +30d</button> `:""}<button onclick="advance(${i})">Advance →</button> <button onclick="removeVendor(${i})" style="background:#6b2430">Remove</button></span></div>`).join(""):`<div class="muted">No vendors match “${esc(query)}”.</div>`);
+ <span>${v.stage>=3?`<button onclick="renewVendor(${i})">Renew +30d</button> `:""}${v.stage>0?`<button onclick="retreat(${i})" style="background:#3a4a6b">← Back</button> `:""}<button onclick="advance(${i})">Advance →</button> <button onclick="removeVendor(${i})" style="background:#6b2430">Remove</button></span></div>`).join(""):`<div class="muted">No vendors match “${esc(query)}”.</div>`);
  const live=vendors.filter(v=>v.stage>=3);document.getElementById("summary").textContent=
  `${vendors.length} vendors · ${live.length} live/renewal · $${live.reduce((a,v)=>a+v.quote,0)}/mo contracted (synthetic demo data)`;
  const today=new Date(new Date().toISOString().slice(0,10));
@@ -94,6 +94,7 @@ function nextActions(days){const acts=[];
   else if(v.stage===0)acts.push([5,`Send outreach to ${v.name} (${v.cat})`])});
  return acts.sort((a,b)=>a[0]-b[0]).slice(0,3).map(a=>a[1])}
 function advance(i){vendors[i].stage=Math.min(4,vendors[i].stage+1);save();render()}
+function retreat(i){vendors[i].stage=Math.max(0,vendors[i].stage-1);save();render()}
 function addVendor(){const n=newname.value.trim();if(!n){iomsg.textContent="Vendor name is required.";return}
  if(vendors.some(v=>v.name.toLowerCase()===n.toLowerCase())){iomsg.textContent=n+" is already in the pipeline.";return}
  const exp=/^\d{4}-\d{2}-\d{2}$/.test(newexpiry.value)?newexpiry.value:"—";
