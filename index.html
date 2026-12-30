@@ -45,7 +45,7 @@ label{font-size:13px;color:#9fb0c9}pre{white-space:pre-wrap;background:#0f1420;b
 </div></main>
 <script>
 const STAGES=["Lead","Contacted","Negotiating","Live","Renewal due"];
-let vendors=JSON.parse(localStorage.getItem("sd-vendors")||"null")||[
+const DEMO_VENDORS=[
  {name:"Acme Proxy",cat:"Proxy",stage:3,quote:200,rank:1,expiry:"2027-01-28"},
  {name:"Beta Browser",cat:"Fingerprint browser",stage:3,quote:180,rank:2,expiry:"2027-01-31"},
  {name:"Gamma Captcha",cat:"Captcha solving",stage:2,quote:150,rank:3,expiry:"—"},
@@ -54,6 +54,11 @@ let vendors=JSON.parse(localStorage.getItem("sd-vendors")||"null")||[
  {name:"Zeta Cloud",cat:"VPS",stage:0,quote:0,rank:0,expiry:"—"},
  {name:"Eta Proxy",cat:"Proxy",stage:2,quote:200,rank:2,expiry:"—"},
  {name:"Theta Tools",cat:"Dev tools",stage:4,quote:160,rank:3,expiry:"2026-12-30"}];
+function loadVendors(){try{const d=JSON.parse(localStorage.getItem("sd-vendors")||"null");
+ if(Array.isArray(d)&&d.length&&d.every(validVendor)&&new Set(d.map(v=>v.name.trim().toLowerCase())).size===d.length)
+  return d.map(v=>({name:v.name.trim(),cat:v.cat.trim()||"Other",stage:v.stage,quote:+v.quote,rank:+v.rank,expiry:v.expiry}));}catch(e){}
+ return DEMO_VENDORS.map(v=>({...v}))}
+let vendors=loadVendors();
 function esc(x){return String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 let query="";let sortMode="stage";let stageFilter=-1;
 function save(){localStorage.setItem("sd-vendors",JSON.stringify(vendors))}
@@ -131,9 +136,9 @@ function addVendor(){const n=newname.value.trim();if(!n){iomsg.textContent="Vend
  if(vendors.some((v,i)=>i!==editingIndex&&v.name.toLowerCase()===n.toLowerCase())){iomsg.textContent=n+" is already in the pipeline.";return}
  const exp=/^\d{4}-\d{2}-\d{2}$/.test(newexpiry.value)?newexpiry.value:"—";
  const rankV=Math.max(0,Math.min(5,Math.round(+newrank.value||0)));
- if(editingIndex>=0&&vendors[editingIndex]){Object.assign(vendors[editingIndex],{name:n,cat:newcat.value.trim()||"Other",quote:+newquote.value||0,rank:rankV,expiry:exp});
+ if(editingIndex>=0&&vendors[editingIndex]){Object.assign(vendors[editingIndex],{name:n,cat:newcat.value.trim()||"Other",quote:Math.max(0,+newquote.value||0),rank:rankV,expiry:exp});
   iomsg.textContent="Saved changes to "+n+".";editingIndex=-1;addbtn.textContent="Add to pipeline";cancelbtn.style.display="none"}
- else{vendors.push({name:n,cat:newcat.value.trim()||"Other",stage:0,quote:+newquote.value||0,rank:rankV,expiry:exp});
+ else{vendors.push({name:n,cat:newcat.value.trim()||"Other",stage:0,quote:Math.max(0,+newquote.value||0),rank:rankV,expiry:exp});
   iomsg.textContent="Added "+n+"."}
  newname.value="";newexpiry.value="";newrank.value=0;save();render()}
 function duplicateVendor(i){const v=vendors[i];if(!v)return;let name=v.name+" copy",n=2;
@@ -159,12 +164,16 @@ function pipelineCSV(){return ["name,category,stage,quote_usd_per_month,rank,exp
 function exportCSV(){const blob=new Blob([pipelineCSV()],{type:"text/csv"});
  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="sponsordesk-pipeline.csv";a.click();
  URL.revokeObjectURL(a.href);iomsg.textContent="Exported "+vendors.length+" vendors as CSV."}
-function validVendor(v){return v&&typeof v.name==="string"&&v.name.trim()&&typeof v.cat==="string"&&
- Number.isInteger(v.stage)&&v.stage>=0&&v.stage<=4&&Number.isFinite(+v.quote)&&Number.isFinite(+v.rank)&&typeof v.expiry==="string"}
+function validExpiry(x){if(x==="—")return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(x))return false;
+ const d=new Date(x+"T00:00:00Z");return !isNaN(d)&&d.toISOString().slice(0,10)===x}
+function validVendor(v){return v&&typeof v.name==="string"&&!!v.name.trim()&&typeof v.cat==="string"&&
+ Number.isInteger(v.stage)&&v.stage>=0&&v.stage<=4&&v.quote!==""&&Number.isFinite(+v.quote)&&+v.quote>=0&&
+ v.rank!==""&&Number.isInteger(+v.rank)&&+v.rank>=0&&+v.rank<=5&&typeof v.expiry==="string"&&validExpiry(v.expiry)}
+function uniqueNames(list){return new Set(list.map(v=>v.name.trim().toLowerCase())).size===list.length}
 async function importJSON(input){const f=input.files[0];if(!f)return;
  try{const data=JSON.parse(await f.text());
-  if(!Array.isArray(data)||!data.every(validVendor))throw new Error("invalid pipeline file");
-  vendors=data.map(v=>({name:v.name,cat:v.cat,stage:v.stage,quote:+v.quote,rank:+v.rank,expiry:v.expiry}));
+  if(!Array.isArray(data)||!data.length||!data.every(validVendor)||!uniqueNames(data))throw new Error("invalid pipeline file (check fields, dates, ranks and duplicate names)");
+  vendors=data.map(v=>({name:v.name.trim(),cat:v.cat.trim()||"Other",stage:v.stage,quote:+v.quote,rank:+v.rank,expiry:v.expiry}));
   save();render();iomsg.textContent="Imported "+vendors.length+" vendors.";
  }catch(e){iomsg.textContent="Import failed: "+e.message}input.value=""}
 function parseCSV(text){const rows=[];let row=[],cell="",quoted=false;
@@ -182,7 +191,7 @@ function vendorsFromCSV(text){const rows=parseCSV(text);
  const out=rows.slice(1).map(r=>{if(r.length!==6)throw new Error("CSV row must have 6 columns");
   const stage=STAGES.indexOf(r[2]);if(stage<0)throw new Error("unknown stage: "+r[2]);
   return{name:r[0],cat:r[1],stage,quote:+r[3],rank:r[4]===""?0:+r[4],expiry:r[5]}});
- if(!out.length||!out.every(validVendor))throw new Error("invalid pipeline CSV");return out}
+ if(!out.length||!out.every(validVendor)||!uniqueNames(out))throw new Error("invalid pipeline CSV (check fields, dates, ranks and duplicate names)");return out}
 async function importCSV(input){const f=input.files[0];if(!f)return;
  try{vendors=vendorsFromCSV(await f.text());save();render();
   iomsg.textContent="Imported "+vendors.length+" vendors from CSV.";
@@ -202,7 +211,7 @@ function tplText(kind,name,rankV,q){
 function tpl(){const q=suggestQuote(+stars.value,+views.value,+rank.value);
  email.textContent=tplText(tplkind.value,vname.value,rank.value,q)}
 const CHECKS=["README placement live (both languages)","Demo preset included","Pinned community post","Delivery report sent to sponsor","Expiry / renewal date recorded"];
-const savedChecks=JSON.parse(localStorage.getItem("sd-checks")||"[]");
+let savedChecks=[];try{const c=JSON.parse(localStorage.getItem("sd-checks")||"[]");if(Array.isArray(c))savedChecks=c}catch(e){}
 checks.innerHTML=CHECKS.map((c,i)=>`<label style="display:block;margin:6px 0"><input type="checkbox" id="ck${i}" style="width:auto"${savedChecks[i]?" checked":""} onchange="saveChecks()"> ${c}</label>`).join("");
 function saveChecks(){localStorage.setItem("sd-checks",JSON.stringify(CHECKS.map((c,i)=>document.getElementById("ck"+i).checked)))}
 function report(){const done=CHECKS.filter((c,i)=>document.getElementById("ck"+i).checked).length;
