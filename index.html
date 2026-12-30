@@ -1,0 +1,167 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SponsorDesk — sponsorship pipeline for indie open-source authors</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;background:#0f1420;color:#e8ecf4}header{padding:20px 28px}h1{margin:0;font-size:26px}.sub{color:#9fb0c9;margin-top:6px}
+main{display:grid;grid-template-columns:2fr 1fr;gap:16px;padding:0 28px 28px}@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:#171f30;border:1px solid #26324d;border-radius:12px;padding:16px}h2{font-size:17px;margin:0 0 12px}
+.vendor{border:1px solid #2b3a5c;border-radius:10px;padding:10px 12px;margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.badge{background:#24365c;border-radius:20px;padding:2px 10px;font-size:12px}button{background:#2f6fed;color:#fff;border:0;border-radius:8px;padding:7px 12px;cursor:pointer}
+input,select{background:#0f1420;color:#e8ecf4;border:1px solid #2b3a5c;border-radius:8px;padding:7px;width:100%;margin:4px 0 10px;box-sizing:border-box}
+label{font-size:13px;color:#9fb0c9}pre{white-space:pre-wrap;background:#0f1420;border-radius:8px;padding:10px;font-size:13px}
+.big{font-size:24px;font-weight:700;color:#7ee2a8}.muted{color:#9fb0c9;font-size:13px}</style></head><body>
+<header><h1>SponsorDesk</h1><div class="sub">The sponsorship pipeline desk for indie open-source authors — pipeline, rank-based pricing, outreach templates, delivery checks. Demo data is synthetic.</div></header>
+<main>
+<section class="card"><h2>Pipeline board</h2><label>Search vendors (name, category or stage)</label><input id="search" placeholder="proxy" oninput="query=this.value;render()"><label>Sort by</label><select id="sortby" onchange="sortMode=this.value;render()"><option value="stage">Stage (furthest first)</option><option value="quote">Quote (highest first)</option><option value="expiry">Expiry (soonest first)</option><option value="name">Name (A–Z)</option></select><div id="board"></div><div class="muted" id="summary"></div>
+<h2 style="margin-top:16px">Add vendor</h2>
+<label>Name</label><input id="newname" placeholder="Iota Proxy">
+<label>Category</label><input id="newcat" placeholder="Proxy">
+<label>Quote $/mo</label><input id="newquote" type="number" value="150">
+<label>Expiry / renewal date (optional)</label><input id="newexpiry" type="date">
+<button onclick="addVendor()">Add to pipeline</button>
+<button onclick="resetDemo()" style="background:#3a4a6b">Reset demo data</button>
+<button onclick="exportJSON()" style="background:#3a4a6b">Export pipeline JSON</button>
+<button onclick="exportCSV()" style="background:#3a4a6b">Export pipeline CSV</button>
+<label style="display:inline-block;margin-left:6px">Import JSON <input id="importfile" type="file" accept="application/json" style="width:auto" onchange="importJSON(this)"></label>
+<label style="display:inline-block;margin-left:6px">Import CSV <input id="importcsv" type="file" accept="text/csv,.csv" style="width:auto" onchange="importCSV(this)"></label>
+<div class="muted" id="iomsg"></div></section>
+<div>
+<section class="card"><h2>Revenue &amp; renewal risk</h2><pre id="risk"></pre></section>
+<section class="card" style="margin-top:16px"><h2>Pricing calculator</h2>
+<label>GitHub stars</label><input id="stars" type="number" value="1000">
+<label>Monthly README views</label><input id="views" type="number" value="20000">
+<label>Placement rank (1 = first)</label><input id="rank" type="number" value="1" min="1" max="5">
+<button onclick="price()">Calculate suggested quote</button>
+<p class="big" id="quote"></p><pre id="reasons"></pre></section>
+<section class="card" style="margin-top:16px"><h2>Outreach template</h2>
+<label>Vendor name</label><input id="vname" value="Acme Proxy">
+<label>Template</label><select id="tplkind"><option value="outreach">First outreach</option><option value="followup">Follow-up (no reply yet)</option><option value="renewal">Renewal (placement expiring)</option></select>
+<button onclick="tpl()">Generate outreach email</button><pre id="email"></pre>
+<button onclick="copyText('email','emailmsg')">Copy email</button> <span class="muted" id="emailmsg"></span></section>
+<section class="card" style="margin-top:16px"><h2>Delivery checklist</h2><div id="checks"></div>
+<button onclick="report()">Generate delivery report</button><pre id="delivery"></pre>
+<button onclick="copyText('delivery','deliverymsg')">Copy report</button> <span class="muted" id="deliverymsg"></span></section>
+</div></main>
+<script>
+const STAGES=["Lead","Contacted","Negotiating","Live","Renewal due"];
+let vendors=JSON.parse(localStorage.getItem("sd-vendors")||"null")||[
+ {name:"Acme Proxy",cat:"Proxy",stage:3,quote:200,rank:1,expiry:"2027-01-28"},
+ {name:"Beta Browser",cat:"Fingerprint browser",stage:3,quote:180,rank:2,expiry:"2027-01-31"},
+ {name:"Gamma Captcha",cat:"Captcha solving",stage:2,quote:150,rank:3,expiry:"—"},
+ {name:"Delta Mail",cat:"Temp email",stage:1,quote:100,rank:4,expiry:"—"},
+ {name:"Epsilon SMS",cat:"SMS activation",stage:1,quote:120,rank:5,expiry:"—"},
+ {name:"Zeta Cloud",cat:"VPS",stage:0,quote:0,rank:0,expiry:"—"},
+ {name:"Eta Proxy",cat:"Proxy",stage:2,quote:200,rank:2,expiry:"—"},
+ {name:"Theta Tools",cat:"Dev tools",stage:4,quote:160,rank:3,expiry:"2026-12-30"}];
+function esc(x){return String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+let query="";let sortMode="stage";
+function save(){localStorage.setItem("sd-vendors",JSON.stringify(vendors))}
+function render(){const q=query.trim().toLowerCase();const shown=vendors.map((v,i)=>[v,i]).filter(([v])=>!q||(v.name+" "+v.cat+" "+(STAGES[v.stage]||"")).toLowerCase().includes(q));
+ shown.sort((a,b)=>sortMode==="quote"?(+b[0].quote||0)-(+a[0].quote||0):sortMode==="name"?a[0].name.localeCompare(b[0].name):sortMode==="expiry"?(/\d{4}-\d{2}-\d{2}/.test(a[0].expiry)?a[0].expiry:"9999").localeCompare(/\d{4}-\d{2}-\d{2}/.test(b[0].expiry)?b[0].expiry:"9999"):b[0].stage-a[0].stage||(+b[0].quote||0)-(+a[0].quote||0));
+ document.getElementById("board").innerHTML=(shown.length?shown.map(([v,i])=>
+ `<div class="vendor"><div><b>${esc(v.name)}</b> <span class="badge">${esc(v.cat)}</span><div class="muted">${STAGES[v.stage]||"Lead"} · $${esc(v.quote)}/mo · rank ${esc(v.rank||"—")} · expiry ${esc(v.expiry)}${expiryBadge(v)}</div></div>
+ <span>${v.stage>=3?`<button onclick="renewVendor(${i})">Renew +30d</button> `:""}<button onclick="advance(${i})">Advance →</button> <button onclick="removeVendor(${i})" style="background:#6b2430">Remove</button></span></div>`).join(""):`<div class="muted">No vendors match “${esc(query)}”.</div>`);
+ const live=vendors.filter(v=>v.stage>=3);document.getElementById("summary").textContent=
+ `${vendors.length} vendors · ${live.length} live/renewal · $${live.reduce((a,v)=>a+v.quote,0)}/mo contracted (synthetic demo data)`;
+ const today=new Date(new Date().toISOString().slice(0,10));
+ const days=v=>/^\d{4}-\d{2}-\d{2}$/.test(v.expiry)?Math.round((new Date(v.expiry)-today)/864e5):null;
+ const atRisk=live.filter(v=>{const d=days(v);return d!==null&&d<=30});
+ const pipeline=vendors.filter(v=>v.stage<3).reduce((a,v)=>a+(+v.quote||0),0);
+ const byCat={};live.forEach(v=>{const k=(v.cat||"Other").trim().toLowerCase();(byCat[k]=byCat[k]||[]).push(v)});
+ const conflicts=Object.values(byCat).filter(g=>g.length>1);
+ const byRank={};live.filter(v=>+v.rank>0).forEach(v=>{(byRank[+v.rank]=byRank[+v.rank]||[]).push(v)});
+ const rankConflicts=Object.entries(byRank).filter(([,g])=>g.length>1);
+ document.getElementById("risk").textContent=
+  `Contracted: $${live.reduce((a,v)=>a+(+v.quote||0),0)}/mo across ${live.length} live placements\n`+
+  `Open pipeline value: $${pipeline}/mo (quoted, not yet live)\n`+
+  `Renewal risk (≤30 days): ${atRisk.length?atRisk.map(v=>`${v.name} $${+v.quote||0}/mo, ${days(v)}d`).join("; "):"none"}\n`+
+  `Category conflicts (live): ${conflicts.length?conflicts.map(g=>`${g[0].cat}: ${g.map(v=>v.name).join(" + ")}`).join("; "):"none — no two live sponsors share a category"}\n`+
+  `Rank conflicts (live): ${rankConflicts.length?rankConflicts.map(([r,g])=>`rank ${r}: ${g.map(v=>v.name).join(" + ")}`).join("; "):"none — each live rank is held once"}\n`+
+  `Annualised contracted: $${live.reduce((a,v)=>a+(+v.quote||0),0)*12}/yr if all renew\n`+
+  `Weighted forecast: $${Math.round(vendors.reduce((a,v)=>a+(+v.quote||0)*[0.1,0.3,0.6,1,0.8][v.stage],0))}/mo (Lead 10% · Contacted 30% · Negotiating 60% · Live 100% · Renewal due 80%)\n`+
+  `Revenue expiring within 90 days: $${live.filter(v=>{const d=days(v);return d!==null&&d<=90}).reduce((a,v)=>a+(+v.quote||0),0)}/mo across ${live.filter(v=>{const d=days(v);return d!==null&&d<=90}).length} placements (renewal workload ahead)\n`+
+  `Average live deal: ${live.length?"$"+Math.round(live.reduce((a,v)=>a+(+v.quote||0),0)/live.length)+"/mo":"none live"}\n`+
+  `Median live deal: ${live.length?(()=>{const s=live.map(v=>+v.quote||0).sort((a,b)=>a-b);const m=s.length>>1;return "$"+Math.round(s.length%2?s[m]:(s[m-1]+s[m])/2)+"/mo"})():"none live"} (typical deal size, outlier-proof)\n`+
+  `Top-sponsor concentration: ${live.length?(()=>{const t=live.reduce((a,v)=>(+v.quote||0)>(+a.quote||0)?v:a);const tot=live.reduce((a,v)=>a+(+v.quote||0),0);return t.name+" "+(tot?Math.round((+t.quote||0)/tot*100):0)+"% of contracted revenue"})():"none live"}\n`+
+  `Pipeline funnel: ${STAGES.map((s,i)=>{const g=vendors.filter(v=>v.stage===i);return `${s} ${g.length} ($${g.reduce((a,v)=>a+(+v.quote||0),0)}/mo)`}).join(" → ")}\n`+
+  `Open placement slots: ${(()=>{const held=new Set(live.map(v=>+v.rank).filter(r=>r>=1&&r<=5));const open=[1,2,3,4,5].filter(r=>!held.has(r));return open.length?"rank "+open.join(", rank ")+" (sellable now)":"none — all five ranks are held"})()}\n`+
+  `Next actions: ${nextActions(days).join(" · ")||"none — pipeline is clear"}`;}
+function nextActions(days){const acts=[];
+ vendors.forEach(v=>{const d=days(v);
+  if(v.stage>=3&&d!==null&&d<0)acts.push([0,`Renew ${v.name} now (expired ${-d}d ago, $${+v.quote||0}/mo at stake)`]);
+  else if(v.stage>=3&&d!==null&&d<=14)acts.push([1,`Renew ${v.name} within ${d}d ($${+v.quote||0}/mo)`]);
+  else if(v.stage>=3&&d!==null&&d<=30)acts.push([2,`Start renewal talks with ${v.name} (expires in ${d}d, $${+v.quote||0}/mo)`]);
+  else if(v.stage===2)acts.push([3,`Close ${v.name} negotiation ($${+v.quote||0}/mo quoted)`]);
+  else if(v.stage===1)acts.push([4,`Follow up with ${v.name} (${v.cat}, $${+v.quote||0}/mo quoted)`]);
+  else if(v.stage===0)acts.push([5,`Send outreach to ${v.name} (${v.cat})`])});
+ return acts.sort((a,b)=>a[0]-b[0]).slice(0,3).map(a=>a[1])}
+function advance(i){vendors[i].stage=Math.min(4,vendors[i].stage+1);save();render()}
+function addVendor(){const n=newname.value.trim();if(!n){iomsg.textContent="Vendor name is required.";return}
+ if(vendors.some(v=>v.name.toLowerCase()===n.toLowerCase())){iomsg.textContent=n+" is already in the pipeline.";return}
+ const exp=/^\d{4}-\d{2}-\d{2}$/.test(newexpiry.value)?newexpiry.value:"—";
+ vendors.push({name:n,cat:newcat.value.trim()||"Other",stage:0,quote:+newquote.value||0,rank:0,expiry:exp});
+ newname.value="";newexpiry.value="";iomsg.textContent="Added "+n+".";save();render()}
+function resetDemo(){localStorage.removeItem("sd-vendors");location.reload()}
+function removeVendor(i){vendors.splice(i,1);save();render()}
+function renewVendor(i){const v=vendors[i];if(!v||v.stage<3)return;const today=new Date(new Date().toISOString().slice(0,10));const cur=/^\d{4}-\d{2}-\d{2}$/.test(v.expiry)?new Date(v.expiry):today;const base=cur>today?cur:today;base.setUTCDate(base.getUTCDate()+30);v.expiry=base.toISOString().slice(0,10);v.stage=3;save();render();iomsg.textContent="Renewed "+v.name+" to "+v.expiry+" (back to Live)."}
+function exportJSON(){const blob=new Blob([JSON.stringify(vendors,null,2)],{type:"application/json"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="sponsordesk-pipeline.json";a.click();
+ URL.revokeObjectURL(a.href);iomsg.textContent="Exported "+vendors.length+" vendors."}
+function csvCell(x){const t=String(x??"");return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t}
+function pipelineCSV(){return ["name,category,stage,quote_usd_per_month,rank,expiry"].concat(vendors.map(v=>[v.name,v.cat,STAGES[v.stage]||"Lead",+v.quote||0,v.rank||"",v.expiry].map(csvCell).join(","))).join("\n")+"\n"}
+function exportCSV(){const blob=new Blob([pipelineCSV()],{type:"text/csv"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="sponsordesk-pipeline.csv";a.click();
+ URL.revokeObjectURL(a.href);iomsg.textContent="Exported "+vendors.length+" vendors as CSV."}
+function validVendor(v){return v&&typeof v.name==="string"&&v.name.trim()&&typeof v.cat==="string"&&
+ Number.isInteger(v.stage)&&v.stage>=0&&v.stage<=4&&Number.isFinite(+v.quote)&&Number.isFinite(+v.rank)&&typeof v.expiry==="string"}
+async function importJSON(input){const f=input.files[0];if(!f)return;
+ try{const data=JSON.parse(await f.text());
+  if(!Array.isArray(data)||!data.every(validVendor))throw new Error("invalid pipeline file");
+  vendors=data.map(v=>({name:v.name,cat:v.cat,stage:v.stage,quote:+v.quote,rank:+v.rank,expiry:v.expiry}));
+  save();render();iomsg.textContent="Imported "+vendors.length+" vendors.";
+ }catch(e){iomsg.textContent="Import failed: "+e.message}input.value=""}
+function parseCSV(text){const rows=[];let row=[],cell="",quoted=false;
+ for(let i=0;i<text.length;i++){const c=text[i];
+  if(quoted){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else quoted=false}else cell+=c}
+  else if(c==='"'&&cell==="")quoted=true;
+  else if(c===","){row.push(cell);cell=""}
+  else if(c==="\n"||c==="\r"){if(c==="\r"&&text[i+1]==="\n")i++;row.push(cell);cell="";if(row.some(x=>x!==""))rows.push(row);row=[]}
+  else cell+=c}
+ if(quoted)throw new Error("unterminated quoted field");
+ row.push(cell);if(row.some(x=>x!==""))rows.push(row);return rows}
+function vendorsFromCSV(text){const rows=parseCSV(text);
+ const head=["name","category","stage","quote_usd_per_month","rank","expiry"];
+ if(!rows.length||rows[0].join(",")!==head.join(","))throw new Error("unexpected CSV header");
+ const out=rows.slice(1).map(r=>{if(r.length!==6)throw new Error("CSV row must have 6 columns");
+  const stage=STAGES.indexOf(r[2]);if(stage<0)throw new Error("unknown stage: "+r[2]);
+  return{name:r[0],cat:r[1],stage,quote:+r[3],rank:r[4]===""?0:+r[4],expiry:r[5]}});
+ if(!out.length||!out.every(validVendor))throw new Error("invalid pipeline CSV");return out}
+async function importCSV(input){const f=input.files[0];if(!f)return;
+ try{vendors=vendorsFromCSV(await f.text());save();render();
+  iomsg.textContent="Imported "+vendors.length+" vendors from CSV.";
+ }catch(e){iomsg.textContent="CSV import failed: "+e.message}input.value=""}
+function expiryBadge(v){if(!/^\d{4}-\d{2}-\d{2}$/.test(v.expiry))return "";const d=Math.round((new Date(v.expiry)-new Date(new Date().toISOString().slice(0,10)))/864e5);return d<0?` <span class="badge" style="background:#6b2430">expired ${-d}d ago</span>`:d<=14?` <span class="badge" style="background:#6b5524">expires in ${d}d</span>`:""}
+function suggestQuote(stars,views,rank){let base=60;const reasons=["Base $60/mo for a listed placement"];
+ if(stars>=1000){base+=60;reasons.push("1,000+ stars: +$60")}else if(stars>=500){base+=30;reasons.push("500+ stars: +$30")}
+ if(views>=20000){base+=50;reasons.push("20k+ monthly views: +$50")}else if(views>=5000){base+=25;reasons.push("5k+ monthly views: +$25")}
+ const rankBonus=[60,40,25,10,0][Math.min(5,Math.max(1,rank))-1];base+=rankBonus;reasons.push(`Rank ${rank} placement: +$${rankBonus}`);
+ return{low:Math.round(base*0.85/10)*10,high:Math.round(base*1.15/10)*10,reasons}}
+function price(){const r=suggestQuote(+stars.value,+views.value,+rank.value);
+ quote.textContent=`$${r.low}–$${r.high} / month`;reasons.textContent=r.reasons.join("\n")}
+function tplText(kind,name,rankV,q){
+ if(kind==="followup")return `Hi ${name} team,\n\nFollowing up on my note about a sponsored placement (rank ${rankV}) in my open-source project's README and demo presets. The slot is still open.\n\nFixed price stays $${q.low}–$${q.high}/month, no revenue share, live the same day payment lands, delivery report included. Happy to share traffic numbers if useful.\n\nWorth a look, or should I close the loop?`;
+ if(kind==="renewal")return `Hi ${name} team,\n\nYour sponsored placement (rank ${rankV}) in my open-source project's README and demo presets is coming up for renewal. I'd like to keep you in the same slot.\n\nRenewal stays at a fixed $${q.low}–$${q.high}/month, no revenue share. On payment I'll send an updated delivery report (README position, demo preset, pinned post) and record the new expiry date.\n\nShall I hold the slot for another month?`;
+ return `Hi ${name} team,\n\nI maintain an open-source tool used by developers who buy tools like yours. I'd like to offer a sponsored placement (rank ${rankV}) in the project README and demo presets.\n\nFixed price: $${q.low}–$${q.high}/month, no revenue share. Placement goes live the same day payment lands, with a delivery report (README position, demo preset, pinned post).\n\nHappy to share traffic numbers. Interested?`}
+function tpl(){const q=suggestQuote(+stars.value,+views.value,+rank.value);
+ email.textContent=tplText(tplkind.value,vname.value,rank.value,q)}
+const CHECKS=["README placement live (both languages)","Demo preset included","Pinned community post","Delivery report sent to sponsor","Expiry / renewal date recorded"];
+const savedChecks=JSON.parse(localStorage.getItem("sd-checks")||"[]");
+checks.innerHTML=CHECKS.map((c,i)=>`<label style="display:block;margin:6px 0"><input type="checkbox" id="ck${i}" style="width:auto"${savedChecks[i]?" checked":""} onchange="saveChecks()"> ${c}</label>`).join("");
+function saveChecks(){localStorage.setItem("sd-checks",JSON.stringify(CHECKS.map((c,i)=>document.getElementById("ck"+i).checked)))}
+function report(){const done=CHECKS.filter((c,i)=>document.getElementById("ck"+i).checked).length;
+ delivery.textContent="Delivery report — "+new Date().toISOString().slice(0,10)+` (${done}/${CHECKS.length} complete${done===CHECKS.length?" — ready to send":""})\n`+
+ CHECKS.map((c,i)=>(document.getElementById("ck"+i).checked?"[x] ":"[ ] ")+c).join("\n")}
+async function copyText(id,msgId){const text=document.getElementById(id).textContent;const msg=document.getElementById(msgId);
+ if(!text.trim()){msg.textContent="Nothing to copy yet — generate it first.";return}
+ try{await navigator.clipboard.writeText(text);msg.textContent="Copied."}
+ catch(e){msg.textContent="Copy blocked by the browser — select the text above and copy manually."}}
+render();price();
+</script></body></html>
