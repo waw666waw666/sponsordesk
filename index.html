@@ -82,6 +82,7 @@ function render(){const q=query.trim().toLowerCase();const shown=vendors.map((v,
   `Median live deal: ${live.length?(()=>{const s=live.map(v=>+v.quote||0).sort((a,b)=>a-b);const m=s.length>>1;return "$"+Math.round(s.length%2?s[m]:(s[m-1]+s[m])/2)+"/mo"})():"none live"} (typical deal size, outlier-proof)\n`+
   `Top-sponsor concentration: ${live.length?(()=>{const t=live.reduce((a,v)=>(+v.quote||0)>(+a.quote||0)?v:a);const tot=live.reduce((a,v)=>a+(+v.quote||0),0);return t.name+" "+(tot?Math.round((+t.quote||0)/tot*100):0)+"% of contracted revenue"})():"none live"}\n`+
   `Pipeline funnel: ${STAGES.map((s,i)=>{const g=vendors.filter(v=>v.stage===i);return `${s} ${g.length} ($${g.reduce((a,v)=>a+(+v.quote||0),0)}/mo)`}).join(" → ")}\n`+
+  `Conversion to live: ${vendors.length?Math.round(live.length/vendors.length*100):0}% (${live.length} of ${vendors.length} vendors reached Live or Renewal due)\n`+
   `Open placement slots: ${(()=>{const held=new Set(live.map(v=>+v.rank).filter(r=>r>=1&&r<=5));const open=[1,2,3,4,5].filter(r=>!held.has(r));return open.length?"rank "+open.join(", rank ")+" (sellable now)":"none — all five ranks are held"})()}\n`+
   `Next actions: ${nextActions(days).join(" · ")||"none — pipeline is clear"}`;}
 function nextActions(days){const acts=[];
