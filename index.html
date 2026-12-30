@@ -24,7 +24,8 @@ label{font-size:13px;color:#9fb0c9}pre{white-space:pre-wrap;background:#0f1420;b
 <button onclick="exportCSV()" style="background:#3a4a6b">Export pipeline CSV</button>
 <label style="display:inline-block;margin-left:6px">Import JSON <input id="importfile" type="file" accept="application/json" style="width:auto" onchange="importJSON(this)"></label>
 <label style="display:inline-block;margin-left:6px">Import CSV <input id="importcsv" type="file" accept="text/csv,.csv" style="width:auto" onchange="importCSV(this)"></label>
-<div class="muted" id="iomsg"></div></section>
+<div class="muted" id="iomsg"></div>
+<button id="undobtn" onclick="undoRemove()" style="background:#3a4a6b;display:none;margin-top:8px">Undo remove</button></section>
 <div>
 <section class="card"><h2>Revenue &amp; renewal risk</h2><pre id="risk"></pre></section>
 <section class="card" style="margin-top:16px"><h2>Pricing calculator</h2>
@@ -117,7 +118,15 @@ function addVendor(){const n=newname.value.trim();if(!n){iomsg.textContent="Vend
   iomsg.textContent="Added "+n+"."}
  newname.value="";newexpiry.value="";newrank.value=0;save();render()}
 function resetDemo(){localStorage.removeItem("sd-vendors");location.reload()}
-function removeVendor(i){vendors.splice(i,1);save();render()}
+let lastRemoved=null;
+function removeVendor(i){const v=vendors[i];if(!v)return;lastRemoved={vendor:v,index:i};
+ if(editingIndex===i)cancelEdit();else if(editingIndex>i)editingIndex--;
+ vendors.splice(i,1);save();render();
+ undobtn.textContent="Undo remove of "+v.name;undobtn.style.display="";
+ iomsg.textContent="Removed "+v.name+" — Undo restores it at its old position."}
+function undoRemove(){if(!lastRemoved)return;const{vendor,index}=lastRemoved;
+ vendors.splice(Math.min(index,vendors.length),0,vendor);lastRemoved=null;
+ undobtn.style.display="none";save();render();iomsg.textContent="Restored "+vendor.name+"."}
 function renewVendor(i){const v=vendors[i];if(!v||v.stage<3)return;const today=new Date(new Date().toISOString().slice(0,10));const cur=/^\d{4}-\d{2}-\d{2}$/.test(v.expiry)?new Date(v.expiry):today;const base=cur>today?cur:today;base.setUTCDate(base.getUTCDate()+30);v.expiry=base.toISOString().slice(0,10);v.stage=3;save();render();iomsg.textContent="Renewed "+v.name+" to "+v.expiry+" (back to Live)."}
 function exportJSON(){const blob=new Blob([JSON.stringify(vendors,null,2)],{type:"application/json"});
  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="sponsordesk-pipeline.json";a.click();
