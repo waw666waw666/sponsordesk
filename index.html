@@ -10,7 +10,7 @@ label{font-size:13px;color:#9fb0c9}pre{white-space:pre-wrap;background:#0f1420;b
 .big{font-size:24px;font-weight:700;color:#7ee2a8}.muted{color:#9fb0c9;font-size:13px}</style></head><body>
 <header><h1>SponsorDesk</h1><div class="sub">The sponsorship pipeline desk for indie open-source authors — pipeline, rank-based pricing, outreach templates, delivery checks. Demo data is synthetic.</div></header>
 <main>
-<section class="card"><h2>Pipeline board</h2><label>Search vendors (name, category or stage)</label><input id="search" placeholder="proxy" oninput="query=this.value;render()"><label>Filter by stage</label><select id="stagefilter" onchange="stageFilter=+this.value;render()"><option value="-1">All stages</option><option value="0">Lead</option><option value="1">Contacted</option><option value="2">Negotiating</option><option value="3">Live</option><option value="4">Renewal due</option></select><label>Sort by</label><select id="sortby" onchange="sortMode=this.value;render()"><option value="stage">Stage (furthest first)</option><option value="quote">Quote (highest first)</option><option value="expiry">Expiry (soonest first)</option><option value="name">Name (A–Z)</option></select><div id="board"></div><div class="muted" id="summary"></div>
+<section class="card"><h2>Pipeline board</h2><label>Search vendors (name, category or stage)</label><input id="search" placeholder="proxy" oninput="query=this.value;render()"><label>Filter by stage</label><select id="stagefilter" onchange="stageFilter=+this.value;render()"><option value="-1">All stages</option><option value="0">Lead</option><option value="1">Contacted</option><option value="2">Negotiating</option><option value="3">Live</option><option value="4">Renewal due</option></select><label>Sort by</label><select id="sortby" onchange="sortMode=this.value;render()"><option value="stage">Stage (furthest first)</option><option value="quote">Quote (highest first)</option><option value="expiry">Expiry (soonest first)</option><option value="name">Name (A–Z)</option></select><button onclick="clearFilters()" style="background:#3a4a6b;margin-bottom:10px">Clear search &amp; filters</button><div id="board"></div><div class="muted" id="summary"></div>
 <h2 style="margin-top:16px">Add vendor</h2>
 <label>Name</label><input id="newname" placeholder="Iota Proxy">
 <label>Category</label><input id="newcat" placeholder="Proxy">
@@ -97,6 +97,10 @@ function nextActions(days){const acts=[];
   else if(v.stage===1)acts.push([4,`Follow up with ${v.name} (${v.cat}, $${+v.quote||0}/mo quoted)`]);
   else if(v.stage===0)acts.push([5,`Send outreach to ${v.name} (${v.cat})`])});
  return acts.sort((a,b)=>a[0]-b[0]).slice(0,3).map(a=>a[1])}
+function clearFilters(){query="";stageFilter=-1;sortMode="stage";
+ document.getElementById("search").value="";document.getElementById("stagefilter").value="-1";
+ document.getElementById("sortby").value="stage";render();
+ iomsg.textContent="Search and filters cleared — showing all "+vendors.length+" vendors."}
 function advance(i){vendors[i].stage=Math.min(4,vendors[i].stage+1);save();render()}
 function retreat(i){vendors[i].stage=Math.max(0,vendors[i].stage-1);save();render()}
 let editingIndex=-1;
