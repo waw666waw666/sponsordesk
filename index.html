@@ -98,6 +98,7 @@ function render(){const q=query.trim().toLowerCase();const shown=vendors.map((v,
   `Open placement slots: ${(()=>{const held=new Set(live.map(v=>+v.rank).filter(r=>r>=1&&r<=5));const open=[1,2,3,4,5].filter(r=>!held.has(r));return open.length?"rank "+open.join(", rank ")+" (sellable now)":"none — all five ranks are held"})()}\n`+
   `Live revenue by category: ${live.length?Object.entries(live.reduce((m,v)=>{const k=(v.cat||"Other").trim()||"Other";m[k]=(m[k]||0)+(+v.quote||0);return m},{})).sort((a,b)=>b[1]-a[1]).map(([k,s])=>k+" $"+s+"/mo").join(" · "):"none live"}\n`+
   `Top category concentration: ${(()=>{const tot=live.reduce((a,v)=>a+(+v.quote||0),0);if(!tot)return"none live";const top=Object.entries(live.reduce((m,v)=>{const k=(v.cat||"Other").trim()||"Other";m[k]=(m[k]||0)+(+v.quote||0);return m},{})).sort((a,b)=>b[1]-a[1])[0];return top[0]+" $"+top[1]+"/mo = "+Math.round(top[1]/tot*100)+"% of contracted revenue — losing this category hurts most"})()}\n`+
+  `Live category diversity: ${(()=>{if(!live.length)return"none live";const cats=new Set(live.map(v=>(v.cat||"Other").trim().toLowerCase()||"other"));return cats.size+" distinct "+(cats.size===1?"category":"categories")+" across "+live.length+" live placements"+(cats.size===1?" — all revenue sits in one category, diversify before renewals":" — revenue is spread across categories")})()}\n`+
   `Next actions: ${nextActions(days).join(" · ")||"none — pipeline is clear"}`;}
 function nextActions(days){const acts=[];
  vendors.forEach(v=>{const d=days(v);
