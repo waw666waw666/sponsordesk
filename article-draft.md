@@ -1,7 +1,8 @@
 # SponsorDesk: A Sponsorship Pipeline Desk for Indie Open-Source Authors
 
 > Draft for AWS Amplify Your Ideas (Commercial Potential), deadline 2027-01-16 15:59 Beijing.
-> TODO before publishing: live Amplify URL, public repo URL, demo video URL, Agent Toolkit Amplify skill usage proof. Do not claim Amplify usage until it actually happens.
+> TODO before publishing: live Amplify URL, demo video URL, Agent Toolkit Amplify skill usage proof. Do not claim Amplify usage until it actually happens.
+> Interim live demo (GitHub Pages mirror, verified live 2026-12-30): https://waw666waw666.github.io/sponsordesk/ — public repo: https://github.com/waw666waw666/sponsordesk
 
 ## The problem nobody prices
 
@@ -29,4 +30,4 @@ The prototype is a single self-contained page with synthetic demo data — no re
 
 Indie sponsorship already works; it is just run on memory and goodwill. SponsorDesk gives it a desk: a board, a defensible price, a ready email, and proof of delivery. That is a tool an author opens every week — and tools that guard revenue earn their keep.
 
-<!-- word count verified 2026-12-30: body incl. headings >500 words; re-verify after inserting live links -->
+<!-- word count verified 2026-12-30: 908 words incl. headings/TODO; re-verify after inserting Amplify/video links -->
