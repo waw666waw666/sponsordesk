@@ -10,7 +10,7 @@ label{font-size:13px;color:#9fb0c9}pre{white-space:pre-wrap;background:#0f1420;b
 .big{font-size:24px;font-weight:700;color:#7ee2a8}.muted{color:#9fb0c9;font-size:13px}</style></head><body>
 <header><h1>SponsorDesk</h1><div class="sub">The sponsorship pipeline desk for indie open-source authors — pipeline, rank-based pricing, outreach templates, delivery checks. Demo data is synthetic.</div></header>
 <main>
-<section class="card"><h2>Pipeline board</h2><label>Search vendors (name, category or stage)</label><input id="search" placeholder="proxy" oninput="query=this.value;render()"><label>Sort by</label><select id="sortby" onchange="sortMode=this.value;render()"><option value="stage">Stage (furthest first)</option><option value="quote">Quote (highest first)</option><option value="expiry">Expiry (soonest first)</option><option value="name">Name (A–Z)</option></select><div id="board"></div><div class="muted" id="summary"></div>
+<section class="card"><h2>Pipeline board</h2><label>Search vendors (name, category or stage)</label><input id="search" placeholder="proxy" oninput="query=this.value;render()"><label>Filter by stage</label><select id="stagefilter" onchange="stageFilter=+this.value;render()"><option value="-1">All stages</option><option value="0">Lead</option><option value="1">Contacted</option><option value="2">Negotiating</option><option value="3">Live</option><option value="4">Renewal due</option></select><label>Sort by</label><select id="sortby" onchange="sortMode=this.value;render()"><option value="stage">Stage (furthest first)</option><option value="quote">Quote (highest first)</option><option value="expiry">Expiry (soonest first)</option><option value="name">Name (A–Z)</option></select><div id="board"></div><div class="muted" id="summary"></div>
 <h2 style="margin-top:16px">Add vendor</h2>
 <label>Name</label><input id="newname" placeholder="Iota Proxy">
 <label>Category</label><input id="newcat" placeholder="Proxy">
@@ -55,15 +55,15 @@ let vendors=JSON.parse(localStorage.getItem("sd-vendors")||"null")||[
  {name:"Eta Proxy",cat:"Proxy",stage:2,quote:200,rank:2,expiry:"—"},
  {name:"Theta Tools",cat:"Dev tools",stage:4,quote:160,rank:3,expiry:"2026-12-30"}];
 function esc(x){return String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-let query="";let sortMode="stage";
+let query="";let sortMode="stage";let stageFilter=-1;
 function save(){localStorage.setItem("sd-vendors",JSON.stringify(vendors))}
-function render(){const q=query.trim().toLowerCase();const shown=vendors.map((v,i)=>[v,i]).filter(([v])=>!q||(v.name+" "+v.cat+" "+(STAGES[v.stage]||"")).toLowerCase().includes(q));
+function render(){const q=query.trim().toLowerCase();const shown=vendors.map((v,i)=>[v,i]).filter(([v])=>(stageFilter<0||v.stage===stageFilter)&&(!q||(v.name+" "+v.cat+" "+(STAGES[v.stage]||"")).toLowerCase().includes(q)));
  shown.sort((a,b)=>sortMode==="quote"?(+b[0].quote||0)-(+a[0].quote||0):sortMode==="name"?a[0].name.localeCompare(b[0].name):sortMode==="expiry"?(/\d{4}-\d{2}-\d{2}/.test(a[0].expiry)?a[0].expiry:"9999").localeCompare(/\d{4}-\d{2}-\d{2}/.test(b[0].expiry)?b[0].expiry:"9999"):b[0].stage-a[0].stage||(+b[0].quote||0)-(+a[0].quote||0));
  document.getElementById("board").innerHTML=(shown.length?shown.map(([v,i])=>
  `<div class="vendor"><div><b>${esc(v.name)}</b> <span class="badge">${esc(v.cat)}</span><div class="muted">${STAGES[v.stage]||"Lead"} · $${esc(v.quote)}/mo · rank ${esc(v.rank||"—")} · expiry ${esc(v.expiry)}${expiryBadge(v)}</div></div>
  <span>${v.stage>=3?`<button onclick="renewVendor(${i})">Renew +30d</button> `:""}${v.stage>0?`<button onclick="retreat(${i})" style="background:#3a4a6b">← Back</button> `:""}<button onclick="advance(${i})">Advance →</button> <button onclick="editVendor(${i})" style="background:#3a4a6b">Edit</button> <button onclick="removeVendor(${i})" style="background:#6b2430">Remove</button></span></div>`).join(""):`<div class="muted">No vendors match “${esc(query)}”.</div>`);
  const live=vendors.filter(v=>v.stage>=3);document.getElementById("summary").textContent=
- `${vendors.length} vendors · ${live.length} live/renewal · $${live.reduce((a,v)=>a+v.quote,0)}/mo contracted (synthetic demo data)`;
+ `${shown.length!==vendors.length?`Showing ${shown.length} of `:""}${vendors.length} vendors · ${live.length} live/renewal · $${live.reduce((a,v)=>a+v.quote,0)}/mo contracted (synthetic demo data)`;
  const today=new Date(new Date().toISOString().slice(0,10));
  const days=v=>/^\d{4}-\d{2}-\d{2}$/.test(v.expiry)?Math.round((new Date(v.expiry)-today)/864e5):null;
  const atRisk=live.filter(v=>{const d=days(v);return d!==null&&d<=30});
