@@ -204,11 +204,13 @@ async function importCSV(input){const f=input.files[0];if(!f)return;
   iomsg.textContent="Imported "+vendors.length+" vendors from CSV.";
  }catch(e){iomsg.textContent="CSV import failed: "+e.message}input.value=""}
 function expiryBadge(v){if(!/^\d{4}-\d{2}-\d{2}$/.test(v.expiry))return "";const d=Math.round((new Date(v.expiry)-new Date(new Date().toISOString().slice(0,10)))/864e5);return d<0?` <span class="badge" style="background:#6b2430">expired ${-d}d ago</span>`:d<=14?` <span class="badge" style="background:#6b5524">expires in ${d}d</span>`:""}
-function suggestQuote(stars,views,rank){let base=60;const reasons=["Base $60/mo for a listed placement"];
+function suggestQuote(stars,views,rank){stars=Math.max(0,+stars||0);views=Math.max(0,+views||0);
+ rank=Math.min(5,Math.max(1,Math.round(+rank)||1));
+ let base=60;const reasons=["Base $60/mo for a listed placement"];
  if(stars>=1000){base+=60;reasons.push("1,000+ stars: +$60")}else if(stars>=500){base+=30;reasons.push("500+ stars: +$30")}
  if(views>=20000){base+=50;reasons.push("20k+ monthly views: +$50")}else if(views>=5000){base+=25;reasons.push("5k+ monthly views: +$25")}
- const rankBonus=[60,40,25,10,0][Math.min(5,Math.max(1,rank))-1];base+=rankBonus;reasons.push(`Rank ${rank} placement: +$${rankBonus}`);
- return{low:Math.round(base*0.85/10)*10,high:Math.round(base*1.15/10)*10,reasons}}
+ const rankBonus=[60,40,25,10,0][rank-1];base+=rankBonus;reasons.push(`Rank ${rank} placement: +$${rankBonus}`);
+ return{low:Math.round(base*0.85/10)*10,high:Math.round(base*1.15/10)*10,reasons,rank}}
 function price(){const r=suggestQuote(+stars.value,+views.value,+rank.value);
  quote.textContent=`$${r.low}–$${r.high} / month`;reasons.textContent=r.reasons.join("\n")}
 function tplText(kind,name,rankV,q){
@@ -216,7 +218,7 @@ function tplText(kind,name,rankV,q){
  if(kind==="renewal")return `Hi ${name} team,\n\nYour sponsored placement (rank ${rankV}) in my open-source project's README and demo presets is coming up for renewal. I'd like to keep you in the same slot.\n\nRenewal stays at a fixed $${q.low}–$${q.high}/month, no revenue share. On payment I'll send an updated delivery report (README position, demo preset, pinned post) and record the new expiry date.\n\nShall I hold the slot for another month?`;
  return `Hi ${name} team,\n\nI maintain an open-source tool used by developers who buy tools like yours. I'd like to offer a sponsored placement (rank ${rankV}) in the project README and demo presets.\n\nFixed price: $${q.low}–$${q.high}/month, no revenue share. Placement goes live the same day payment lands, with a delivery report (README position, demo preset, pinned post).\n\nHappy to share traffic numbers. Interested?`}
 function tpl(){const q=suggestQuote(+stars.value,+views.value,+rank.value);
- email.textContent=tplText(tplkind.value,vname.value,rank.value,q)}
+ email.textContent=tplText(tplkind.value,vname.value,q.rank,q)}
 const CHECKS=["README placement live (both languages)","Demo preset included","Pinned community post","Delivery report sent to sponsor","Expiry / renewal date recorded"];
 let savedChecks=[];try{const c=JSON.parse(localStorage.getItem("sd-checks")||"[]");if(Array.isArray(c))savedChecks=c}catch(e){}
 checks.innerHTML=CHECKS.map((c,i)=>`<label style="display:block;margin:6px 0"><input type="checkbox" id="ck${i}" style="width:auto"${savedChecks[i]?" checked":""} onchange="saveChecks()"> ${c}</label>`).join("");
