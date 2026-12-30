@@ -18,6 +18,7 @@ label{font-size:13px;color:#9fb0c9}pre{white-space:pre-wrap;background:#0f1420;b
 <label>Placement rank (0 = unranked)</label><input id="newrank" type="number" value="0" min="0" max="5">
 <label>Expiry / renewal date (optional)</label><input id="newexpiry" type="date">
 <button id="addbtn" onclick="addVendor()">Add to pipeline</button>
+<button id="cancelbtn" onclick="cancelEdit()" style="background:#3a4a6b;display:none">Cancel edit</button>
 <button onclick="resetDemo()" style="background:#3a4a6b">Reset demo data</button>
 <button onclick="exportJSON()" style="background:#3a4a6b">Export pipeline JSON</button>
 <button onclick="exportCSV()" style="background:#3a4a6b">Export pipeline CSV</button>
@@ -101,13 +102,17 @@ let editingIndex=-1;
 function editVendor(i){const v=vendors[i];if(!v)return;editingIndex=i;
  newname.value=v.name;newcat.value=v.cat;newquote.value=+v.quote||0;newrank.value=+v.rank||0;
  newexpiry.value=/^\d{4}-\d{2}-\d{2}$/.test(v.expiry)?v.expiry:"";
- addbtn.textContent="Save changes to "+v.name;iomsg.textContent="Editing "+v.name+" — change fields above, then Save.";newname.focus()}
+ addbtn.textContent="Save changes to "+v.name;cancelbtn.style.display="";iomsg.textContent="Editing "+v.name+" — change fields above, then Save.";newname.focus()}
+function cancelEdit(){if(editingIndex<0)return;const n=vendors[editingIndex]?vendors[editingIndex].name:"vendor";
+ editingIndex=-1;addbtn.textContent="Add to pipeline";cancelbtn.style.display="none";
+ newname.value="";newcat.value="";newquote.value=150;newrank.value=0;newexpiry.value="";
+ iomsg.textContent="Cancelled editing "+n+" — no changes saved."}
 function addVendor(){const n=newname.value.trim();if(!n){iomsg.textContent="Vendor name is required.";return}
  if(vendors.some((v,i)=>i!==editingIndex&&v.name.toLowerCase()===n.toLowerCase())){iomsg.textContent=n+" is already in the pipeline.";return}
  const exp=/^\d{4}-\d{2}-\d{2}$/.test(newexpiry.value)?newexpiry.value:"—";
  const rankV=Math.max(0,Math.min(5,Math.round(+newrank.value||0)));
  if(editingIndex>=0&&vendors[editingIndex]){Object.assign(vendors[editingIndex],{name:n,cat:newcat.value.trim()||"Other",quote:+newquote.value||0,rank:rankV,expiry:exp});
-  iomsg.textContent="Saved changes to "+n+".";editingIndex=-1;addbtn.textContent="Add to pipeline"}
+  iomsg.textContent="Saved changes to "+n+".";editingIndex=-1;addbtn.textContent="Add to pipeline";cancelbtn.style.display="none"}
  else{vendors.push({name:n,cat:newcat.value.trim()||"Other",stage:0,quote:+newquote.value||0,rank:rankV,expiry:exp});
   iomsg.textContent="Added "+n+"."}
  newname.value="";newexpiry.value="";newrank.value=0;save();render()}
