@@ -7,16 +7,16 @@ main{display:grid;grid-template-columns:2fr 1fr;gap:16px;padding:0 28px 28px}@me
 .badge{background:#24365c;border-radius:20px;padding:2px 10px;font-size:12px}button{background:#2f6fed;color:#fff;border:0;border-radius:8px;padding:7px 12px;cursor:pointer}
 input,select{background:#0f1420;color:#e8ecf4;border:1px solid #2b3a5c;border-radius:8px;padding:7px;width:100%;margin:4px 0 10px;box-sizing:border-box}
 label{font-size:13px;color:#9fb0c9}pre{white-space:pre-wrap;background:#0f1420;border-radius:8px;padding:10px;font-size:13px}
-.big{font-size:24px;font-weight:700;color:#7ee2a8}.muted{color:#9fb0c9;font-size:13px}</style></head><body>
+.big{font-size:24px;font-weight:700;color:#7ee2a8}.muted{color:#9fb0c9;font-size:13px}:focus-visible{outline:2px solid #7ee2a8;outline-offset:2px}</style></head><body>
 <header><h1>SponsorDesk</h1><div class="sub">The sponsorship pipeline desk for indie open-source authors — pipeline, rank-based pricing, outreach templates, delivery checks. Demo data is synthetic.</div></header>
 <main>
-<section class="card"><h2>Pipeline board</h2><label>Search vendors (name, category or stage)</label><input id="search" placeholder="proxy" oninput="query=this.value;render()"><label>Filter by stage</label><select id="stagefilter" onchange="stageFilter=+this.value;render()"><option value="-1">All stages</option><option value="0">Lead</option><option value="1">Contacted</option><option value="2">Negotiating</option><option value="3">Live</option><option value="4">Renewal due</option></select><label>Sort by</label><select id="sortby" onchange="sortMode=this.value;render()"><option value="stage">Stage (furthest first)</option><option value="quote">Quote (highest first)</option><option value="expiry">Expiry (soonest first)</option><option value="name">Name (A–Z)</option></select><button onclick="clearFilters()" style="background:#3a4a6b;margin-bottom:10px">Clear search &amp; filters</button><div id="board"></div><div class="muted" id="summary"></div>
+<section class="card"><h2>Pipeline board</h2><label for="search">Search vendors (name, category or stage)</label><input id="search" placeholder="proxy" oninput="query=this.value;render()"><label for="stagefilter">Filter by stage</label><select id="stagefilter" onchange="stageFilter=+this.value;render()"><option value="-1">All stages</option><option value="0">Lead</option><option value="1">Contacted</option><option value="2">Negotiating</option><option value="3">Live</option><option value="4">Renewal due</option></select><label for="sortby">Sort by</label><select id="sortby" onchange="sortMode=this.value;render()"><option value="stage">Stage (furthest first)</option><option value="quote">Quote (highest first)</option><option value="expiry">Expiry (soonest first)</option><option value="name">Name (A–Z)</option></select><button onclick="clearFilters()" style="background:#3a4a6b;margin-bottom:10px">Clear search &amp; filters</button><div id="board"></div><div class="muted" id="summary"></div>
 <h2 style="margin-top:16px">Add vendor</h2>
-<label>Name</label><input id="newname" placeholder="Iota Proxy">
-<label>Category</label><input id="newcat" placeholder="Proxy">
-<label>Quote $/mo</label><input id="newquote" type="number" value="150">
-<label>Placement rank (0 = unranked)</label><input id="newrank" type="number" value="0" min="0" max="5">
-<label>Expiry / renewal date (optional)</label><input id="newexpiry" type="date">
+<label for="newname">Name</label><input id="newname" placeholder="Iota Proxy">
+<label for="newcat">Category</label><input id="newcat" placeholder="Proxy">
+<label for="newquote">Quote $/mo</label><input id="newquote" type="number" value="150">
+<label for="newrank">Placement rank (0 = unranked)</label><input id="newrank" type="number" value="0" min="0" max="5">
+<label for="newexpiry">Expiry / renewal date (optional)</label><input id="newexpiry" type="date">
 <button id="addbtn" onclick="addVendor()">Add to pipeline</button>
 <button id="cancelbtn" onclick="cancelEdit()" style="background:#3a4a6b;display:none">Cancel edit</button>
 <button onclick="resetDemo()" style="background:#3a4a6b">Reset demo data</button>
@@ -24,24 +24,24 @@ label{font-size:13px;color:#9fb0c9}pre{white-space:pre-wrap;background:#0f1420;b
 <button onclick="exportCSV()" style="background:#3a4a6b">Export pipeline CSV</button>
 <label style="display:inline-block;margin-left:6px">Import JSON <input id="importfile" type="file" accept="application/json" style="width:auto" onchange="importJSON(this)"></label>
 <label style="display:inline-block;margin-left:6px">Import CSV <input id="importcsv" type="file" accept="text/csv,.csv" style="width:auto" onchange="importCSV(this)"></label>
-<div class="muted" id="iomsg"></div>
+<div class="muted" id="iomsg" role="status" aria-live="polite"></div>
 <button id="undobtn" onclick="undoRemove()" style="background:#3a4a6b;display:none;margin-top:8px">Undo remove</button></section>
 <div>
 <section class="card"><h2>Revenue &amp; renewal risk</h2><pre id="risk"></pre></section>
 <section class="card" style="margin-top:16px"><h2>Pricing calculator</h2>
-<label>GitHub stars</label><input id="stars" type="number" value="1000">
-<label>Monthly README views</label><input id="views" type="number" value="20000">
-<label>Placement rank (1 = first)</label><input id="rank" type="number" value="1" min="1" max="5">
+<label for="stars">GitHub stars</label><input id="stars" type="number" value="1000">
+<label for="views">Monthly README views</label><input id="views" type="number" value="20000">
+<label for="rank">Placement rank (1 = first)</label><input id="rank" type="number" value="1" min="1" max="5">
 <button onclick="price()">Calculate suggested quote</button>
 <p class="big" id="quote"></p><pre id="reasons"></pre></section>
 <section class="card" style="margin-top:16px"><h2>Outreach template</h2>
-<label>Vendor name</label><input id="vname" value="Acme Proxy">
-<label>Template</label><select id="tplkind"><option value="outreach">First outreach</option><option value="followup">Follow-up (no reply yet)</option><option value="renewal">Renewal (placement expiring)</option></select>
+<label for="vname">Vendor name</label><input id="vname" value="Acme Proxy">
+<label for="tplkind">Template</label><select id="tplkind"><option value="outreach">First outreach</option><option value="followup">Follow-up (no reply yet)</option><option value="renewal">Renewal (placement expiring)</option></select>
 <button onclick="tpl()">Generate outreach email</button><pre id="email"></pre>
-<button onclick="copyText('email','emailmsg')">Copy email</button> <span class="muted" id="emailmsg"></span></section>
+<button onclick="copyText('email','emailmsg')">Copy email</button> <span class="muted" id="emailmsg" role="status" aria-live="polite"></span></section>
 <section class="card" style="margin-top:16px"><h2>Delivery checklist</h2><div id="checks"></div>
 <button onclick="report()">Generate delivery report</button><pre id="delivery"></pre>
-<button onclick="copyText('delivery','deliverymsg')">Copy report</button> <span class="muted" id="deliverymsg"></span></section>
+<button onclick="copyText('delivery','deliverymsg')">Copy report</button> <span class="muted" id="deliverymsg" role="status" aria-live="polite"></span></section>
 </div></main>
 <script>
 const STAGES=["Lead","Contacted","Negotiating","Live","Renewal due"];
