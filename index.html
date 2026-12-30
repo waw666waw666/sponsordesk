@@ -77,6 +77,7 @@ function render(){const q=query.trim().toLowerCase();const shown=vendors.map((v,
   `Open pipeline value: $${pipeline}/mo (quoted, not yet live)\n`+
   `Renewal risk (≤30 days): ${atRisk.length?atRisk.map(v=>`${v.name} $${+v.quote||0}/mo, ${days(v)}d`).join("; "):"none"}\n`+
   `30-day churn exposure: ${(()=>{const tot=live.reduce((a,v)=>a+(+v.quote||0),0);const risk=atRisk.reduce((a,v)=>a+(+v.quote||0),0);return tot?"$"+risk+"/mo = "+Math.round(risk/tot*100)+"% of contracted revenue expires within 30 days":"none live"})()}\n`+
+  `Already-expired live revenue: ${(()=>{const ex=live.filter(v=>{const d=days(v);return d!==null&&d<0});return ex.length?"$"+ex.reduce((a,v)=>a+(+v.quote||0),0)+"/mo across "+ex.length+" placements past expiry — renew today or remove":"$0/mo — no live placement is past its expiry date"})()}\n`+
   `Category conflicts (live): ${conflicts.length?conflicts.map(g=>`${g[0].cat}: ${g.map(v=>v.name).join(" + ")}`).join("; "):"none — no two live sponsors share a category"}\n`+
   `Rank conflicts (live): ${rankConflicts.length?rankConflicts.map(([r,g])=>`rank ${r}: ${g.map(v=>v.name).join(" + ")}`).join("; "):"none — each live rank is held once"}\n`+
   `Annualised contracted: $${live.reduce((a,v)=>a+(+v.quote||0),0)*12}/yr if all renew\n`+
