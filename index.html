@@ -66,7 +66,7 @@ function render(){const q=query.trim().toLowerCase();const shown=vendors.map((v,
  shown.sort((a,b)=>sortMode==="quote"?(+b[0].quote||0)-(+a[0].quote||0):sortMode==="name"?a[0].name.localeCompare(b[0].name):sortMode==="expiry"?(/\d{4}-\d{2}-\d{2}/.test(a[0].expiry)?a[0].expiry:"9999").localeCompare(/\d{4}-\d{2}-\d{2}/.test(b[0].expiry)?b[0].expiry:"9999"):b[0].stage-a[0].stage||(+b[0].quote||0)-(+a[0].quote||0));
  document.getElementById("board").innerHTML=(shown.length?shown.map(([v,i])=>
  `<div class="vendor"><div><b>${esc(v.name)}</b> <span class="badge">${esc(v.cat)}</span><div class="muted">${STAGES[v.stage]||"Lead"} · $${esc(v.quote)}/mo · rank ${esc(v.rank||"—")} · expiry ${esc(v.expiry)}${expiryBadge(v)}</div></div>
- <span>${v.stage>=3?`<button onclick="renewVendor(${i})">Renew +30d</button> `:""}${v.stage>0?`<button onclick="retreat(${i})" style="background:#3a4a6b">← Back</button> `:""}<button onclick="advance(${i})">Advance →</button> <button onclick="editVendor(${i})" style="background:#3a4a6b">Edit</button> <button onclick="duplicateVendor(${i})" style="background:#3a4a6b">Duplicate</button> <button onclick="removeVendor(${i})" style="background:#6b2430">Remove</button></span></div>`).join(""):`<div class="muted">No vendors match “${esc(query)}”.</div>`);
+ <span>${v.stage>=3?`<button onclick="renewVendor(${i})">Renew +30d</button> `:""}${v.stage>0?`<button onclick="retreat(${i})" style="background:#3a4a6b">← Back</button> `:""}<button onclick="advance(${i})">Advance →</button> <button onclick="editVendor(${i})" style="background:#3a4a6b">Edit</button> <button onclick="duplicateVendor(${i})" style="background:#3a4a6b">Duplicate</button> <button onclick="removeVendor(${i})" style="background:#6b2430">Remove</button></span></div>`).join(""):vendors.length?`<div class="muted">No vendors match “${esc(query)}”.</div>`:`<div class="muted">No vendors yet — add one above or import a pipeline file.</div>`);
  const live=vendors.filter(v=>v.stage>=3);document.getElementById("summary").textContent=
  `${shown.length!==vendors.length?`Showing ${shown.length} of `:""}${vendors.length} vendors · ${live.length} live/renewal · $${live.reduce((a,v)=>a+v.quote,0)}/mo contracted (synthetic demo data)`;
  const today=new Date(new Date().toISOString().slice(0,10));
@@ -188,7 +188,7 @@ function validVendor(v){return v&&typeof v.name==="string"&&!!v.name.trim()&&typ
 function uniqueNames(list){return new Set(list.map(v=>v.name.trim().toLowerCase())).size===list.length}
 async function importJSON(input){const f=input.files[0];if(!f)return;
  try{const data=JSON.parse(await f.text());
-  if(!Array.isArray(data)||!data.length||!data.every(validVendor)||!uniqueNames(data))throw new Error("invalid pipeline file (check fields, dates, ranks and duplicate names)");
+  if(!Array.isArray(data)||!data.every(validVendor)||!uniqueNames(data))throw new Error("invalid pipeline file (check fields, dates, ranks and duplicate names)");
   vendors=data.map(v=>({name:v.name.trim(),cat:v.cat.trim()||"Other",stage:v.stage,quote:+v.quote,rank:+v.rank,expiry:v.expiry}));
   if(editingIndex>=0)cancelEdit();lastRemoved=null;undobtn.style.display="none";save();render();iomsg.textContent="Imported "+vendors.length+" vendors.";
  }catch(e){iomsg.textContent="Import failed: "+e.message}input.value=""}
@@ -207,7 +207,7 @@ function vendorsFromCSV(text){const rows=parseCSV(text);
  const out=rows.slice(1).map(r=>{if(r.length!==6)throw new Error("CSV row must have 6 columns");
   const stage=STAGES.indexOf(r[2]);if(stage<0)throw new Error("unknown stage: "+r[2]);
   return{name:r[0],cat:r[1],stage,quote:+r[3],rank:r[4]===""?0:+r[4],expiry:r[5]}});
- if(!out.length||!out.every(validVendor)||!uniqueNames(out))throw new Error("invalid pipeline CSV (check fields, dates, ranks and duplicate names)");return out}
+ if(!out.every(validVendor)||!uniqueNames(out))throw new Error("invalid pipeline CSV (check fields, dates, ranks and duplicate names)");return out}
 async function importCSV(input){const f=input.files[0];if(!f)return;
  try{vendors=vendorsFromCSV(await f.text());if(editingIndex>=0)cancelEdit();lastRemoved=null;undobtn.style.display="none";save();render();
   iomsg.textContent="Imported "+vendors.length+" vendors from CSV.";
