@@ -170,6 +170,9 @@ function removeVendor(i){const v=vendors[i];if(!v)return;lastRemoved={vendor:v,i
  undobtn.textContent="Undo remove of "+v.name;undobtn.style.display="";
  iomsg.textContent="Removed "+v.name+" — Undo restores it at its old position."}
 function undoRemove(){if(!lastRemoved)return;const{vendor,index}=lastRemoved;
+ if(vendors.some(v=>v.name.toLowerCase()===vendor.name.toLowerCase())){let name=vendor.name+" (restored)",n=2;
+  while(vendors.some(v=>v.name.toLowerCase()===name.toLowerCase()))name=vendor.name+" (restored "+(n++)+")";
+  vendor.name=name}
  const at=Math.min(index,vendors.length);vendors.splice(at,0,vendor);if(editingIndex>=at)editingIndex++;lastRemoved=null;
  undobtn.style.display="none";save();render();iomsg.textContent="Restored "+vendor.name+"."}
 function renewVendor(i){const v=vendors[i];if(!v||v.stage<3)return;const today=new Date(new Date().toISOString().slice(0,10));const cur=/^\d{4}-\d{2}-\d{2}$/.test(v.expiry)?new Date(v.expiry):today;const base=cur>today?cur:today;base.setUTCDate(base.getUTCDate()+30);v.expiry=base.toISOString().slice(0,10);v.stage=3;save();render();iomsg.textContent="Renewed "+v.name+" to "+v.expiry+" (back to Live)."}
