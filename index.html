@@ -155,7 +155,7 @@ function addVendor(){const n=newname.value.trim();if(!n){iomsg.textContent="Vend
  const exp=newexpiry.value||"—";
  const rankV=Math.max(0,Math.min(5,Math.round(+newrank.value||0)));
  const quoteV=+newquote.value||0;
- if(!Number.isFinite(quoteV)){iomsg.textContent="Quote must be a finite number.";return}
+ if(!Number.isFinite(quoteV)||quoteV>1000000){iomsg.textContent="Quote must be a finite number up to $1,000,000/mo.";return}
  if(editingIndex>=0&&vendors[editingIndex]){Object.assign(vendors[editingIndex],{name:n,cat:newcat.value.trim()||"Other",quote:Math.max(0,quoteV),rank:rankV,expiry:exp});
   iomsg.textContent="Saved changes to "+n+".";editingIndex=-1;addbtn.textContent="Add to pipeline";cancelbtn.style.display="none"}
  else{vendors.push({name:n,cat:newcat.value.trim()||"Other",stage:0,quote:Math.max(0,quoteV),rank:rankV,expiry:exp});
@@ -191,7 +191,7 @@ function validExpiry(x){if(x==="—")return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(
  const d=new Date(x+"T00:00:00Z");return !isNaN(d)&&d.toISOString().slice(0,10)===x}
 function numericField(x){return (typeof x==="number"&&Number.isFinite(x))||(typeof x==="string"&&x.trim()!==""&&Number.isFinite(+x))}
 function validVendor(v){return v&&typeof v.name==="string"&&!!v.name.trim()&&typeof v.cat==="string"&&
- Number.isInteger(v.stage)&&v.stage>=0&&v.stage<=4&&numericField(v.quote)&&+v.quote>=0&&
+ Number.isInteger(v.stage)&&v.stage>=0&&v.stage<=4&&numericField(v.quote)&&+v.quote>=0&&+v.quote<=1000000&&
  numericField(v.rank)&&Number.isInteger(+v.rank)&&+v.rank>=0&&+v.rank<=5&&typeof v.expiry==="string"&&validExpiry(v.expiry)}
 function uniqueNames(list){return new Set(list.map(v=>v.name.trim().toLowerCase())).size===list.length}
 async function importJSON(input){const f=input.files[0];if(!f)return;
