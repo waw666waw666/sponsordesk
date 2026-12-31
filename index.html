@@ -182,7 +182,8 @@ function renewVendor(i){const v=vendors[i];if(!v||v.stage<3)return;const today=n
 function exportJSON(){const blob=new Blob([JSON.stringify(vendors,null,2)],{type:"application/json"});
  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="sponsordesk-pipeline.json";a.click();
  URL.revokeObjectURL(a.href);iomsg.textContent="Exported "+vendors.length+" vendors."}
-function csvCell(x){const t=String(x??"");return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t}
+function csvCell(x){let t=String(x??"");if(/^[=+\-@\t\r]/.test(t))t="'"+t;return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t}
+function csvUncell(t){return /^'[=+\-@]/.test(t)?t.slice(1):t}
 function pipelineCSV(){return ["name,category,stage,quote_usd_per_month,rank,expiry"].concat(vendors.map(v=>[v.name,v.cat,STAGES[v.stage]||"Lead",+v.quote||0,v.rank||"",v.expiry].map(csvCell).join(","))).join("\n")+"\n"}
 function exportCSV(){const blob=new Blob([pipelineCSV()],{type:"text/csv"});
  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="sponsordesk-pipeline.csv";a.click();
@@ -214,7 +215,7 @@ function vendorsFromCSV(text){const rows=parseCSV(text.replace(/^\uFEFF/,""));
  if(!rows.length||rows[0].join(",")!==head.join(","))throw new Error("unexpected CSV header");
  const out=rows.slice(1).map(r=>{if(r.length!==6)throw new Error("CSV row must have 6 columns");
   const stage=STAGES.indexOf(r[2].trim());if(stage<0)throw new Error("unknown stage: "+r[2]);
-  return{name:r[0].trim(),cat:r[1].trim()||"Other",stage,quote:r[3].trim()===""?NaN:+r[3],rank:r[4].trim()===""?0:+r[4],expiry:r[5].trim()||"—"}});
+  return{name:csvUncell(r[0].trim()),cat:csvUncell(r[1].trim())||"Other",stage,quote:r[3].trim()===""?NaN:+r[3],rank:r[4].trim()===""?0:+r[4],expiry:r[5].trim()||"—"}});
  if(!out.every(validVendor)||!uniqueNames(out))throw new Error("invalid pipeline CSV (check fields, dates, ranks and duplicate names)");return out}
 async function importCSV(input){const f=input.files[0];if(!f)return;
  try{vendors=vendorsFromCSV(await f.text());if(editingIndex>=0)cancelEdit();lastRemoved=null;undobtn.style.display="none";save();render();
