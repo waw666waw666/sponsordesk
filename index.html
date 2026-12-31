@@ -149,7 +149,7 @@ function cancelEdit(){if(editingIndex<0)return;const n=vendors[editingIndex]?ven
  newname.value="";newcat.value="";newquote.value=150;newrank.value=0;newexpiry.value="";
  iomsg.textContent="Cancelled editing "+n+" — no changes saved."}
 function addVendor(){const n=newname.value.trim();if(!n){iomsg.textContent="Vendor name is required.";return}
- if(vendors.some((v,i)=>i!==editingIndex&&v.name.toLowerCase()===n.toLowerCase())){iomsg.textContent=n+" is already in the pipeline.";return}
+ if(vendors.some((v,i)=>i!==editingIndex&&v.name.trim().toLowerCase()===n.toLowerCase())){iomsg.textContent=n+" is already in the pipeline.";return}
  if(newexpiry.value&&!validExpiry(newexpiry.value)){iomsg.textContent="Expiry must be a real calendar date.";return}
  const exp=newexpiry.value||"—";
  const rankV=Math.max(0,Math.min(5,Math.round(+newrank.value||0)));
@@ -210,7 +210,7 @@ function vendorsFromCSV(text){const rows=parseCSV(text.replace(/^\uFEFF/,""));
  if(!rows.length||rows[0].join(",")!==head.join(","))throw new Error("unexpected CSV header");
  const out=rows.slice(1).map(r=>{if(r.length!==6)throw new Error("CSV row must have 6 columns");
   const stage=STAGES.indexOf(r[2]);if(stage<0)throw new Error("unknown stage: "+r[2]);
-  return{name:r[0],cat:r[1],stage,quote:+r[3],rank:r[4]===""?0:+r[4],expiry:r[5]}});
+  return{name:r[0].trim(),cat:r[1].trim(),stage,quote:+r[3],rank:r[4]===""?0:+r[4],expiry:r[5].trim()}});
  if(!out.every(validVendor)||!uniqueNames(out))throw new Error("invalid pipeline CSV (check fields, dates, ranks and duplicate names)");return out}
 async function importCSV(input){const f=input.files[0];if(!f)return;
  try{vendors=vendorsFromCSV(await f.text());if(editingIndex>=0)cancelEdit();lastRemoved=null;undobtn.style.display="none";save();render();
