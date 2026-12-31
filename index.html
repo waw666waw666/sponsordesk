@@ -59,6 +59,7 @@ function loadVendors(){try{const d=JSON.parse(localStorage.getItem("sd-vendors")
   return d.map(v=>({name:v.name.trim(),cat:v.cat.trim()||"Other",stage:v.stage,quote:+v.quote,rank:+v.rank,expiry:v.expiry}));}catch(e){}
  return DEMO_VENDORS.map(v=>({...v}))}
 let vendors=loadVendors();
+function todayStr(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function esc(x){return String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 let query="";let sortMode="stage";let stageFilter=-1;
 function save(){localStorage.setItem("sd-vendors",JSON.stringify(vendors))}
@@ -69,7 +70,7 @@ function render(){const q=query.trim().toLowerCase();const shown=vendors.map((v,
  <span>${v.stage>=3?`<button onclick="renewVendor(${i})">Renew +30d</button> `:""}${v.stage>0?`<button onclick="retreat(${i})" style="background:#3a4a6b">← Back</button> `:""}${v.stage<4?`<button onclick="advance(${i})">Advance →</button> `:""} <button onclick="editVendor(${i})" style="background:#3a4a6b">Edit</button> <button onclick="duplicateVendor(${i})" style="background:#3a4a6b">Duplicate</button> <button onclick="removeVendor(${i})" style="background:#6b2430">Remove</button></span></div>`).join(""):vendors.length?`<div class="muted">No vendors match the current ${q?"search":""}${q&&stageFilter>=0?" and ":""}${stageFilter>=0?"stage filter":""}${q?` (“${esc(query)}”)`:""} — clear filters to see all ${vendors.length}.</div>`:`<div class="muted">No vendors yet — add one above or import a pipeline file.</div>`);
  const live=vendors.filter(v=>v.stage>=3);document.getElementById("summary").textContent=
  `${shown.length!==vendors.length?`Showing ${shown.length} of `:""}${vendors.length} vendors · ${live.length} live/renewal · $${live.reduce((a,v)=>a+v.quote,0)}/mo contracted (synthetic demo data)`;
- const today=new Date(new Date().toISOString().slice(0,10));
+ const today=new Date(todayStr());
  const days=v=>/^\d{4}-\d{2}-\d{2}$/.test(v.expiry)?Math.round((new Date(v.expiry)-today)/864e5):null;
  const atRisk=live.filter(v=>{const d=days(v);return d!==null&&d<=30});
  const pipeline=vendors.filter(v=>v.stage<3).reduce((a,v)=>a+(+v.quote||0),0);
@@ -178,7 +179,7 @@ function undoRemove(){if(!lastRemoved)return;const{vendor,index}=lastRemoved;
   vendor.name=name}
  const at=Math.min(index,vendors.length);vendors.splice(at,0,vendor);if(editingIndex>=at)editingIndex++;lastRemoved=null;
  undobtn.style.display="none";save();render();iomsg.textContent="Restored "+vendor.name+"."}
-function renewVendor(i){const v=vendors[i];if(!v||v.stage<3)return;const today=new Date(new Date().toISOString().slice(0,10));const cur=/^\d{4}-\d{2}-\d{2}$/.test(v.expiry)?new Date(v.expiry):today;const base=cur>today?cur:today;base.setUTCDate(base.getUTCDate()+30);v.expiry=base.toISOString().slice(0,10);v.stage=3;save();render();iomsg.textContent="Renewed "+v.name+" to "+v.expiry+" (back to Live)."}
+function renewVendor(i){const v=vendors[i];if(!v||v.stage<3)return;const today=new Date(todayStr());const cur=/^\d{4}-\d{2}-\d{2}$/.test(v.expiry)?new Date(v.expiry):today;const base=cur>today?cur:today;base.setUTCDate(base.getUTCDate()+30);v.expiry=base.toISOString().slice(0,10);v.stage=3;save();render();iomsg.textContent="Renewed "+v.name+" to "+v.expiry+" (back to Live)."}
 function exportJSON(){const blob=new Blob([JSON.stringify(vendors,null,2)],{type:"application/json"});
  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="sponsordesk-pipeline.json";a.click();
  URL.revokeObjectURL(a.href);iomsg.textContent="Exported "+vendors.length+" vendors."}
@@ -221,7 +222,7 @@ async function importCSV(input){const f=input.files[0];if(!f)return;
  try{vendors=vendorsFromCSV(await f.text());if(editingIndex>=0)cancelEdit();lastRemoved=null;undobtn.style.display="none";save();render();
   iomsg.textContent="Imported "+vendors.length+" vendors from CSV.";
  }catch(e){iomsg.textContent="CSV import failed: "+e.message}input.value=""}
-function expiryBadge(v){if(!/^\d{4}-\d{2}-\d{2}$/.test(v.expiry))return "";const d=Math.round((new Date(v.expiry)-new Date(new Date().toISOString().slice(0,10)))/864e5);return d<0?` <span class="badge" style="background:#6b2430">expired ${-d}d ago</span>`:d<=14?` <span class="badge" style="background:#6b5524">expires in ${d}d</span>`:""}
+function expiryBadge(v){if(!/^\d{4}-\d{2}-\d{2}$/.test(v.expiry))return "";const d=Math.round((new Date(v.expiry)-new Date(todayStr()))/864e5);return d<0?` <span class="badge" style="background:#6b2430">expired ${-d}d ago</span>`:d<=14?` <span class="badge" style="background:#6b5524">expires in ${d}d</span>`:""}
 function suggestQuote(stars,views,rank){stars=Math.max(0,+stars||0);views=Math.max(0,+views||0);
  rank=Math.min(5,Math.max(1,Math.round(+rank)||1));
  let base=60;const reasons=["Base $60/mo for a listed placement"];
@@ -242,7 +243,7 @@ let savedChecks=[];try{const c=JSON.parse(localStorage.getItem("sd-checks")||"[]
 checks.innerHTML=CHECKS.map((c,i)=>`<label style="display:block;margin:6px 0"><input type="checkbox" id="ck${i}" style="width:auto"${savedChecks[i]?" checked":""} onchange="saveChecks()"> ${c}</label>`).join("");
 function saveChecks(){localStorage.setItem("sd-checks",JSON.stringify(CHECKS.map((c,i)=>document.getElementById("ck"+i).checked)))}
 function report(){const done=CHECKS.filter((c,i)=>document.getElementById("ck"+i).checked).length;
- delivery.textContent="Delivery report — "+new Date().toISOString().slice(0,10)+` (${done}/${CHECKS.length} complete${done===CHECKS.length?" — ready to send":""})\n`+
+ delivery.textContent="Delivery report — "+todayStr()+` (${done}/${CHECKS.length} complete${done===CHECKS.length?" — ready to send":""})\n`+
  CHECKS.map((c,i)=>(document.getElementById("ck"+i).checked?"[x] ":"[ ] ")+c).join("\n")}
 async function copyText(id,msgId){const text=document.getElementById(id).textContent;const msg=document.getElementById(msgId);
  if(!text.trim()){msg.textContent="Nothing to copy yet — generate it first.";return}
