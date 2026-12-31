@@ -187,9 +187,10 @@ function exportCSV(){const blob=new Blob([pipelineCSV()],{type:"text/csv"});
  URL.revokeObjectURL(a.href);iomsg.textContent="Exported "+vendors.length+" vendors as CSV."}
 function validExpiry(x){if(x==="—")return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(x))return false;
  const d=new Date(x+"T00:00:00Z");return !isNaN(d)&&d.toISOString().slice(0,10)===x}
+function numericField(x){return (typeof x==="number"&&Number.isFinite(x))||(typeof x==="string"&&x.trim()!==""&&Number.isFinite(+x))}
 function validVendor(v){return v&&typeof v.name==="string"&&!!v.name.trim()&&typeof v.cat==="string"&&
- Number.isInteger(v.stage)&&v.stage>=0&&v.stage<=4&&v.quote!==""&&Number.isFinite(+v.quote)&&+v.quote>=0&&
- v.rank!==""&&Number.isInteger(+v.rank)&&+v.rank>=0&&+v.rank<=5&&typeof v.expiry==="string"&&validExpiry(v.expiry)}
+ Number.isInteger(v.stage)&&v.stage>=0&&v.stage<=4&&numericField(v.quote)&&+v.quote>=0&&
+ numericField(v.rank)&&Number.isInteger(+v.rank)&&+v.rank>=0&&+v.rank<=5&&typeof v.expiry==="string"&&validExpiry(v.expiry)}
 function uniqueNames(list){return new Set(list.map(v=>v.name.trim().toLowerCase())).size===list.length}
 async function importJSON(input){const f=input.files[0];if(!f)return;
  try{const data=JSON.parse((await f.text()).replace(/^\uFEFF/,""));
@@ -210,8 +211,8 @@ function vendorsFromCSV(text){const rows=parseCSV(text.replace(/^\uFEFF/,""));
  const head=["name","category","stage","quote_usd_per_month","rank","expiry"];
  if(!rows.length||rows[0].join(",")!==head.join(","))throw new Error("unexpected CSV header");
  const out=rows.slice(1).map(r=>{if(r.length!==6)throw new Error("CSV row must have 6 columns");
-  const stage=STAGES.indexOf(r[2]);if(stage<0)throw new Error("unknown stage: "+r[2]);
-  return{name:r[0].trim(),cat:r[1].trim(),stage,quote:+r[3],rank:r[4]===""?0:+r[4],expiry:r[5].trim()}});
+  const stage=STAGES.indexOf(r[2].trim());if(stage<0)throw new Error("unknown stage: "+r[2]);
+  return{name:r[0].trim(),cat:r[1].trim(),stage,quote:r[3].trim()===""?NaN:+r[3],rank:r[4].trim()===""?0:+r[4],expiry:r[5].trim()}});
  if(!out.every(validVendor)||!uniqueNames(out))throw new Error("invalid pipeline CSV (check fields, dates, ranks and duplicate names)");return out}
 async function importCSV(input){const f=input.files[0];if(!f)return;
  try{vendors=vendorsFromCSV(await f.text());if(editingIndex>=0)cancelEdit();lastRemoved=null;undobtn.style.display="none";save();render();
